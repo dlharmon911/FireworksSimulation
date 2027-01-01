@@ -133,20 +133,14 @@ namespace fireworks
 					{
 						vec3f_t position{0.0f, 0.0f, 0.0f};
 
-						std::int32_t width = al::get_display_width(app.m_display);
-						std::int32_t height = al::get_display_height(app.m_display);
-
-						float half_width = static_cast<float>(width) / 2.0f;
-						float half_height = static_cast<float>(height) / 2.0f;
-
 						// randomize starting position within a certain range
-						std::uniform_real_distribution<float> dis_x(-half_width, half_width);
-						std::uniform_real_distribution<float> dis_y(-half_height, half_height);
+						std::uniform_real_distribution<float> dis_x(-4.0f, 4.0f);
+						std::uniform_real_distribution<float> dis_y(2.0f, 4.0f);
 						std::uniform_int_distribution<std::int32_t> dis_color(0, static_cast<std::int32_t>(COLOR_COUNT) - 1);
 						std::uniform_int_distribution<std::int32_t> dis_count(PARTICLE_COUNT_MIN, PARTICLE_COUNT_MAX);
 
 						position.m_x = dis_x(gen);
-						position.m_y = dis_y(gen); // Start above the screen
+						position.m_y = dis_y(gen);
 						position.m_z = 0.0f;
 
 						COLOR_ID color_id = static_cast<COLOR_ID>(dis_color(gen));
@@ -198,16 +192,26 @@ namespace fireworks
 	{
 		al::clear_to_color(al::map_rgb(0, 0, 0));
 
-		ALLEGRO::TRANSFORM current_transform{ 0 };
-		ALLEGRO::TRANSFORM transform{ 0 };
+		static float angle = 0.0f;
+		static float dz = 2.0f;
 
-		al::copy_transform(current_transform, al::get_current_transform());
+		//angle += 0.01f;
 
-		al::identity_transform(transform);
-		al::translate_transform(transform, al::get_display_width(app.m_display) / 2.0f, al::get_display_height(app.m_display) / 2.0f);
-		al::use_transform(transform);
-		particle::render_particles(*app.m_particles, PARTICLE_RADIUS);
-		al::use_transform(current_transform);
+
+		for (size_t i = 0; i < app.m_particles->m_count; ++i)
+		{
+			const particle_t& p = app.m_particles->m_particles[i];
+			float t = p.m_age / p.m_lifetime;
+			ALLEGRO::COLOR color = color::get_color(p.m_color_id, t, p.can_shimmer, p.shimmer_phase);
+			
+			vec3f_t view = vec3::translate_z(vec3::rotate_xz(p.m_position, angle), CAMERA_DISTANCE);
+			if (view.m_z < NEAR_PLANE)
+			{
+				continue;
+			}
+
+			vec2::render(vec2::screen(vec3::project(vec3::translate_z(view, dz))), PARTICLE_RADIUS, color);
+		}
 
 		al::draw_text(app.m_font, al::map_rgb(255, 255, 255), 10.0f, 10.0f, ALLEGRO_ALIGN_LEFT, "Press SPACE to launch fireworks");
 		al::draw_textf(app.m_font, al::map_rgb(255, 255, 255), 10.0f, 30.0f, ALLEGRO_ALIGN_LEFT, "Active Particles: %zu", app.m_particles->m_count);

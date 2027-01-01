@@ -8,7 +8,12 @@ namespace fireworks
 	export constexpr float PARTICLE_RADIUS{ 1.0f };
 	export constexpr std::int32_t PARTICLE_COUNT_MIN{ 400 };
 	export constexpr std::int32_t PARTICLE_COUNT_MAX{ 1000 };
-	export constexpr float GRAVITY_ACCELERATION{ 80.0f }; // Pixels per second squared
+	// World units: +x right, +y up, +z away from the camera
+	export constexpr float GRAVITY_ACCELERATION{ 0.8f };
+	export constexpr float PARTICLE_SPEED_MIN{ 0.65f };
+	export constexpr float PARTICLE_SPEED_MAX{ 1.8f };
+	export constexpr float CAMERA_DISTANCE{ 5.0f }; // From the camera to the world origin
+	export constexpr float NEAR_PLANE{ 0.1f };
 
 	export enum class COLOR_ID : size_t
 	{
@@ -17,8 +22,9 @@ namespace fireworks
 		GREEN,
 		YELLOW,
 		ORANGE,
-		PURPLE
+		PURPLE,
+		RAINBOW
 	};
 
-	export constexpr size_t COLOR_COUNT{ 6 };
+	export constexpr size_t COLOR_COUNT{ 7 };
 }

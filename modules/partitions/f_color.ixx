@@ -69,7 +69,8 @@ namespace fireworks
 		&green_palette,
 		&yellow_palette,
 		&orange_palette,
-		&purple_palette
+		&purple_palette,
+		nullptr
 	} };
 
     namespace color
@@ -86,15 +87,38 @@ namespace fireworks
             };
         }
 
+		std::array<ALLEGRO::COLOR, 6> rainbow_palette = 
+		{{
+			{1.00f, 1.00f, 1.00f, 1.00f}, // 0.00: Bright White (ignition flash)
+			{1.00f, 0.15f, 0.15f, 1.00f}, // 0.20: Bright Red
+			{1.00f, 0.85f, 0.10f, 0.95f}, // 0.40: Golden Yellow
+			{0.15f, 1.00f, 0.35f, 0.85f}, // 0.60: Neon Green
+			{0.15f, 0.55f, 1.00f, 0.60f}, // 0.80: Electric Blue
+			{0.45f, 0.10f, 0.75f, 0.00f}  // 1.00: Deep Violet (fading out)
+		}};
+
         // Calculates the firework color for t in [0.0f, 1.0f]
         export auto get_color(COLOR_ID palette_index, float t, bool can_shimmer, float shimmer_phase) -> ALLEGRO::COLOR
         {
+			int num_colors{ 0 }; // Each palette has 5 colors
+
 			if (std::to_underlying(palette_index) >= COLOR_COUNT)
 			{
 				throw std::out_of_range("Color palette index out of range.");
 			}
 
-			const palette_t& palette = *palettes[std::to_underlying(palette_index)];
+			const ALLEGRO::COLOR* palette = nullptr;
+			
+			if (palette_index == COLOR_ID::RAINBOW)
+			{
+				num_colors = static_cast<int>(rainbow_palette.size());
+				palette = &rainbow_palette[0];
+			}
+			else
+			{
+				num_colors = static_cast<int>(palettes[std::to_underlying(palette_index)]->size());
+				palette = &(*palettes[std::to_underlying(palette_index)])[0];
+			}
 
 			const float shimmer_start = 0.65f;
 			if (can_shimmer && t > shimmer_start && t < 1.0f) 
@@ -116,12 +140,11 @@ namespace fireworks
             if (t >= 1.0f) return al_map_rgba_f(0.02f, 0.02f, 0.25f, 0.0f); // Faded dark blue
 
             // 3. Determine which of the 4 segments t is currently in
-            const int num_segments = 4;
-            float scaled_t = t * num_segments;       // Maps [0.0, 1.0] to [0.0, 4.0]
-            int index = (int)std::floor(scaled_t);       // Finds starting color index (0, 1, 2, or 3)
-            float local_t = scaled_t - (float)index; // Progress within the current segment [0.0, 1.0]
+			int num_segments = num_colors - 1;
+			float scaled_t = t * (float)num_segments;
+			int index = (int)std::floorf(scaled_t);
+			float local_t = scaled_t - (float)index;
 
-            // 4. Interpolate between the two surrounding colors
             return lerp(palette[index], palette[index + 1], local_t);
         }
     }

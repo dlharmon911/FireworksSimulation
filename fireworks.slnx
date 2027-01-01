@@ -3,6 +3,6 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="../../Libraries/AllegroLibraryModule/AllegroLibraryModule.vcxproj" />
-  <Project Path="fireworks.vcxproj" />
+  <Project Path="../../Libraries/AllegroLibraryModule/AllegroLibraryModule.vcxproj" Id="ca054cf8-5007-43c6-b641-9fa1f6934073" />
+  <Project Path="fireworks.vcxproj" Id="2872c495-61a9-407d-9143-3d2291d6de4c" />
 </Solution>

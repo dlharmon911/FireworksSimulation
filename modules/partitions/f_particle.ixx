@@ -59,14 +59,14 @@ namespace fireworks
 			{
 				particle_t new_particle;
 				new_particle.m_position = position;
-				new_particle.m_acceleration = { 0.0f, GRAVITY_ACCELERATION, 0.0f };
+				new_particle.m_acceleration = { 0.0f, -GRAVITY_ACCELERATION, 0.0f };
 				new_particle.m_lifetime = 5.0f;
 				new_particle.m_color_id = color_id;
 				new_particle.can_shimmer = random_float(0.0f, 1.0f) < 0.40f; // 40% chance to shimmer
 				new_particle.shimmer_phase = random_float(0.0f, 2.0f * static_cast<float>(ALLEGRO::PI));
 				new_particle.m_active = true;
 
-				init_velocity(new_particle, 65.0f, 180.0f);
+				init_velocity(new_particle, PARTICLE_SPEED_MIN, PARTICLE_SPEED_MAX);
 
 				particles.m_particles[particles.m_count] = new_particle;
 				++particles.m_count;
@@ -111,33 +111,16 @@ namespace fireworks
 			particle.m_velocity = vec3::translate(particle.m_velocity, particle.m_acceleration.m_x * delta_time, particle.m_acceleration.m_y * delta_time, particle.m_acceleration.m_z * delta_time);
 			particle.m_age += delta_time;
 
-			if (particle.m_age >= particle.m_lifetime || particle.m_position.m_y > 600.0f)
+			// The bottom edge of the view is at y = -depth; these particles can't come back above it
+			const bool below_view = particle.m_position.m_y < -(particle.m_position.m_z + CAMERA_DISTANCE)
+				&& particle.m_velocity.m_y + particle.m_velocity.m_z < 0.0f;
+
+			if (particle.m_age >= particle.m_lifetime || below_view)
 			{
 				particle.m_active = false;
 			}
 		}
 
-		export auto render(const particle_t& particle, float radius, const ALLEGRO::COLOR& color) -> void
-		{
-			if (!particle.m_active)
-			{
-				return;
-			}
-
-			vec2f_t projected_position{ particle.m_position.m_x, particle.m_position.m_y };
-			vec2::render(projected_position, radius, color);
-		}
-
-		export auto render_particles(const array_t& particles, float radius) -> void
-		{
-			for (size_t i = 0; i < particles.m_count; ++i)
-			{
-				const particle_t& p = particles.m_particles[i];
-				float t = p.m_age / p.m_lifetime;
-				ALLEGRO::COLOR color = color::get_color(p.m_color_id, t, p.can_shimmer, p.shimmer_phase);
-				render(p, radius, color);
-			}
-		}
 
 		export auto explode_particles(array_t& particles, vec3f_t position, size_t count, COLOR_ID color_id) -> void
 		{

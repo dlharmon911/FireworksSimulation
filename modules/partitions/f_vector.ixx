@@ -33,6 +33,16 @@ namespace fireworks
 		{
 			al::draw_filled_circle(vec.m_x, vec.m_y, radius, color);
 		}
+
+		export auto screen(const vec2f_t& vec) -> vec2f_t
+		{
+			ALLEGRO::BITMAP target{ al::get_target_bitmap() };
+			float width{ static_cast<float>(al::get_bitmap_width(target)) };
+			float height{ static_cast<float>(al::get_bitmap_height(target)) };
+
+			// Both axes scale by the height so bursts stay round at any aspect ratio
+			return { 0.5f * (width + vec.m_x * height), 0.5f * (1.0f - vec.m_y) * height };
+		}
 	}
 
 	namespace vec3
@@ -47,18 +57,26 @@ namespace fireworks
 			return { vec.m_x * factor, vec.m_y * factor, vec.m_z * factor };
 		}
 
-		export auto project_to_2d(const vec3f_t& vec) -> vec2f_t
+		export auto translate_z(const vec3f_t& vec, float dz) -> vec3f_t
 		{
-			if (vec.m_z == 0.0f)
+			return { vec.m_x, vec.m_y, vec.m_z + dz };
+		}
+
+		export auto project(const vec3f_t& vec) -> vec2f_t
+		{
+			return { vec.m_x / vec.m_z, vec.m_y / vec.m_z };
+		}
+
+		export auto rotate_xz(const vec3f_t& vec, float angle) -> vec3f_t
+		{
+			float cos_angle = std::cos(angle);
+			float sin_angle = std::sin(angle);
+			return 
 			{
-				return { vec.m_x, vec.m_y };
-			}
-			else
-			{
-				float scale = 1.0f / vec.m_z;
-				return { vec.m_x * scale, vec.m_y * scale };
-			}
+				vec.m_x * cos_angle - vec.m_z * sin_angle, 
+				vec.m_y, 
+				vec.m_x * sin_angle + vec.m_z * cos_angle 
+			};
 		}
 	}
-
 }
