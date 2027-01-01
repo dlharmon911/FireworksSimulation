@@ -166,6 +166,11 @@
     <ClCompile Include="modules\partitions\f_vector.ixx" />
     <ClCompile Include="src\main.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Libraries\AllegroLibraryModule\AllegroLibraryModule.vcxproj">
+      <Project>{ca054cf8-5007-43c6-b641-9fa1f6934073}</Project>
+    </ProjectReference>
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
     <Import Project="packages\AllegroDeps.1.16.0\build\native\AllegroDeps.targets" Condition="Exists('packages\AllegroDeps.1.16.0\build\native\AllegroDeps.targets')" />
