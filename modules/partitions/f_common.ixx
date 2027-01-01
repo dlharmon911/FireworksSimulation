@@ -1,0 +1,8 @@
+export module fireworks:common;
+
+export import allegro;
+export import allegro.font_addon;
+export import allegro.image_addon;
+export import allegro.primitives_addon;
+export import allegro.ttf_addon;
+export import std;
