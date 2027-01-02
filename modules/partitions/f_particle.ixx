@@ -4,6 +4,7 @@ import :common;
 import :vector;
 import :constants;
 import :color;
+import :random;
 
 namespace fireworks
 {
@@ -15,9 +16,9 @@ namespace fireworks
 		COLOR_ID m_color_id{ COLOR_ID::BLUE };
 		float m_lifetime{ 0.0f };
 		float m_age{ 0.0f };
-		bool can_shimmer;    // Rolled once at spawn (e.g., 40% chance)
-		float shimmer_phase; // Random offset [0, 2*PI] so particles twinkle out of sync
+		float shimmer_phase{ 0.0f }; // Random offset [0, 2*PI] so particles twinkle out of sync
 		bool m_active{ true };
+		bool can_shimmer{ false };    // Rolled once at spawn (e.g., 40% chance)
 	};
 
 	namespace particle
@@ -26,6 +27,8 @@ namespace fireworks
 		{
 			std::array<particle_t, MAX_PARTICLES> m_particles;
 			size_t m_count{ 0 };
+			float m_distance_to_camera{ MIN_CAMERA_DISTANCE }; // Distance from the camera to the world origin
+			float m_camera_angle{ 0.0f }; // Angle of rotation around the world origin (in radians)
 		};
 
 		export auto clear(array_t& particles) -> void
@@ -33,20 +36,12 @@ namespace fireworks
 			particles.m_count = 0;
 		}
 
-		static auto random_float(float min, float max) -> float
-		{
-			std::random_device rd;
-			std::mt19937 gen(rd());
-			std::uniform_real_distribution<float> dis(min, max);
-			return dis(gen);
-		}
-
 		static auto init_velocity(particle_t& p, float min_speed, float max_speed) -> void
 		{
-			float theta = random_float(0.0f, 2.0f * static_cast<float>(ALLEGRO::PI));
-			float cos_phi = random_float(-1.0f, 1.0f);
+			float theta = random::uniform_float(0.0f, 2.0f * static_cast<float>(ALLEGRO::PI));
+			float cos_phi = random::uniform_float(-1.0f, 1.0f);
 			float sin_phi = std::sqrt(1.0f - cos_phi * cos_phi);
-			float magnitude = random_float(min_speed, max_speed);
+			float magnitude = random::uniform_float(min_speed, max_speed);
 
 			p.m_velocity.m_x = magnitude * sin_phi * std::cos(theta);
 			p.m_velocity.m_y = magnitude * sin_phi * std::sin(theta);
@@ -62,8 +57,8 @@ namespace fireworks
 				new_particle.m_acceleration = { 0.0f, -GRAVITY_ACCELERATION, 0.0f };
 				new_particle.m_lifetime = 5.0f;
 				new_particle.m_color_id = color_id;
-				new_particle.can_shimmer = random_float(0.0f, 1.0f) < 0.40f; // 40% chance to shimmer
-				new_particle.shimmer_phase = random_float(0.0f, 2.0f * static_cast<float>(ALLEGRO::PI));
+				new_particle.can_shimmer = random::uniform_float(0.0f, 1.0f) < 0.40f; // 40% chance to shimmer
+				new_particle.shimmer_phase = random::uniform_float(0.0f, 2.0f * static_cast<float>(ALLEGRO::PI));
 				new_particle.m_active = true;
 
 				init_velocity(new_particle, PARTICLE_SPEED_MIN, PARTICLE_SPEED_MAX);
@@ -96,7 +91,7 @@ namespace fireworks
 			particles.m_count = alive_count;
 		}
 
-		export auto update(particle_t& particle, float delta_time) -> void
+		export auto update(particle_t& particle, float camera_distance, float delta_time) -> void
 		{
 			if (!particle.m_active)
 			{
@@ -112,7 +107,7 @@ namespace fireworks
 			particle.m_age += delta_time;
 
 			// The bottom edge of the view is at y = -depth; these particles can't come back above it
-			const bool below_view = particle.m_position.m_y < -(particle.m_position.m_z + CAMERA_DISTANCE)
+			const bool below_view = particle.m_position.m_y < -(particle.m_position.m_z + camera_distance)
 				&& particle.m_velocity.m_y + particle.m_velocity.m_z < 0.0f;
 
 			if (particle.m_age >= particle.m_lifetime || below_view)

@@ -46,5 +46,11 @@
     <ClCompile Include="modules\partitions\f_color.ixx">
       <Filter>Module Files\Partition Files</Filter>
     </ClCompile>
+    <ClCompile Include="modules\partitions\f_sound.ixx">
+      <Filter>Module Files\Partition Files</Filter>
+    </ClCompile>
+    <ClCompile Include="modules\partitions\f_random.ixx">
+      <Filter>Module Files\Partition Files</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

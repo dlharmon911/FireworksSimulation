@@ -8,10 +8,16 @@ namespace fireworks
 		ALLEGRO::EVENT_QUEUE m_event_queue{ nullptr };
 		ALLEGRO::TIMER m_timer{ nullptr };
 		ALLEGRO::FONT m_font{ nullptr };
+		ALLEGRO::AUDIO_STREAM m_audio_stream{ nullptr };
 		std::unique_ptr<particle::array_t> m_particles;
 		bool m_running{ true };
 		bool m_update{ true };
 		bool m_fullscreen{ false };
+		sound::voices_t m_voices;
+		std::array<std::uint8_t, ALLEGRO_KEY_MAX> m_key_state{ 0 };
+		std::array<std::uint8_t, 8> m_mouse_state{ 0 };
+		vec3f_t m_mouse_position{ 0.0f, 0.0f, 0.0f };
+		vec3f_t m_mouse_delta{ 0.0f, 0.0f, 0.0f };
 	};
 
 	static auto initialize(app_t& app) -> bool
@@ -62,6 +68,30 @@ namespace fireworks
 			return false;
 		}
 
+		app.m_audio_stream = al::create_audio_stream(
+			BUFFER_COUNT,
+			SAMPLES_PER_BUFFER,
+			SAMPLE_RATE,
+			ALLEGRO::AUDIO_DEPTH_FLOAT32,
+			ALLEGRO::CHANNEL_CONF_2
+		);
+
+		if (!app.m_audio_stream)
+		{
+			std::cerr << "Failed to create audio stream." << std::endl;
+			return false;
+		}
+
+ 		ALLEGRO::MIXER default_mixer = al::get_default_mixer();
+		if (!default_mixer)
+		{
+			std::cerr << "Failed to get default mixer." << std::endl;
+			return false;
+		}
+
+		al::attach_audio_stream_to_mixer(app.m_audio_stream, default_mixer);
+		al::register_event_source(app.m_event_queue, al::get_audio_stream_event_source(app.m_audio_stream));
+
 		app.m_particles = std::make_unique<particle::array_t>();
 		if (!app.m_particles)
 		{
@@ -70,6 +100,8 @@ namespace fireworks
 		}
 
 		particle::clear(*app.m_particles);
+
+		app.m_voices.assign(MAX_VOICES, sound_t{});
 
 		return true;
 	}
@@ -99,9 +131,37 @@ namespace fireworks
 		allegro::shutdown();
 	}
 
+	static auto launch(app_t& app) -> void
+	{
+		std::random_device rd;
+		std::mt19937 gen(rd());
+
+		if (app.m_particles->m_count < MAX_PARTICLES)
+		{
+			vec3f_t position{ 0.0f, 0.0f, 0.0f };
+
+			// randomize starting position within a certain range
+			std::uniform_real_distribution<float> dis_x(-4.0f, 4.0f);
+			std::uniform_real_distribution<float> dis_y(2.0f, 4.0f);
+			std::uniform_int_distribution<std::int32_t> dis_color(0, static_cast<std::int32_t>(COLOR_COUNT) - 1);
+			std::uniform_int_distribution<std::int32_t> dis_count(PARTICLE_COUNT_MIN, PARTICLE_COUNT_MAX);
+
+			position.m_x = dis_x(gen);
+			position.m_y = dis_y(gen);
+			position.m_z = 0.0f;
+
+			COLOR_ID color_id = static_cast<COLOR_ID>(dis_color(gen));
+			size_t count = dis_count(gen);
+			particle::explode_particles(*app.m_particles, position, count, color_id);
+
+			float pan{ position.m_x / 4.0f }; // Assuming the x range is [-4, 4], normalize to [-1, 1]
+			sound::trigger_explosion(app.m_voices, pan);
+		}
+	}
+
 	static auto input(app_t& app) -> void
 	{
-		ALLEGRO_EVENT event{ 0 };
+		ALLEGRO::EVENT event{ 0 };
 
 		while (al::is_event_queue_empty(app.m_event_queue) == false)
 		{
@@ -109,63 +169,54 @@ namespace fireworks
 
 			switch (event.type)
 			{
-			case ALLEGRO_EVENT_DISPLAY_CLOSE:
+			case ALLEGRO::EVENT_TYPE_DISPLAY_CLOSE:
 			{
 				app.m_running = false;
 			} break;
-			case ALLEGRO_EVENT_DISPLAY_RESIZE:
+			case ALLEGRO::EVENT_TYPE_DISPLAY_RESIZE:
 			{
 				al::acknowledge_resize(app.m_display);
 			} break;
-			case ALLEGRO_EVENT_KEY_DOWN:
+			case ALLEGRO::EVENT_TYPE_KEY_UP:
 			{
-				if (event.keyboard.keycode == ALLEGRO::KEY_ESCAPE)
-				{
-					app.m_running = false;
-				}
-
-				if (event.keyboard.keycode == ALLEGRO::KEY_SPACE)
-				{
-					std::random_device rd;
-					std::mt19937 gen(rd());
-
-					if (app.m_particles->m_count < MAX_PARTICLES)
-					{
-						vec3f_t position{0.0f, 0.0f, 0.0f};
-
-						// randomize starting position within a certain range
-						std::uniform_real_distribution<float> dis_x(-4.0f, 4.0f);
-						std::uniform_real_distribution<float> dis_y(2.0f, 4.0f);
-						std::uniform_int_distribution<std::int32_t> dis_color(0, static_cast<std::int32_t>(COLOR_COUNT) - 1);
-						std::uniform_int_distribution<std::int32_t> dis_count(PARTICLE_COUNT_MIN, PARTICLE_COUNT_MAX);
-
-						position.m_x = dis_x(gen);
-						position.m_y = dis_y(gen);
-						position.m_z = 0.0f;
-
-						COLOR_ID color_id = static_cast<COLOR_ID>(dis_color(gen));
-						size_t count = dis_count(gen);
-						particle::explode_particles(*app.m_particles, position, count, color_id);
-					}
-				}
+				app.m_key_state[event.keyboard.keycode] = BUTTON_CHANGED;
 			} break;
-			case ALLEGRO_EVENT_KEY_UP:
+			case ALLEGRO::EVENT_TYPE_KEY_DOWN:
 			{
-				if (event.keyboard.keycode == ALLEGRO::KEY_F2)
-				{
-					al::save_bitmap("screenshot.png", al::get_backbuffer(app.m_display));
-				}
+				app.m_key_state[event.keyboard.keycode] = (BUTTON_PRESSED | BUTTON_CHANGED);
+			} break;
+			case ALLEGRO::EVENT_TYPE_MOUSE_BUTTON_UP:
+			{
+				app.m_mouse_state[event.mouse.button] = BUTTON_CHANGED;
+			} break;
+			case ALLEGRO::EVENT_TYPE_MOUSE_BUTTON_DOWN:
+			{				
+				app.m_mouse_state[event.mouse.button] = (BUTTON_PRESSED | BUTTON_CHANGED);
+			} break;			
+			case ALLEGRO::EVENT_TYPE_MOUSE_AXES:
+			{
+				vec3f_t& mouse_position = app.m_mouse_position;
+				vec3f_t& mouse_delta = app.m_mouse_delta;
 
-				if (event.keyboard.keycode == ALLEGRO::KEY_F11)
-				{
-					app.m_fullscreen = !app.m_fullscreen;					
-
-					al::set_display_flag(app.m_display, ALLEGRO_FULLSCREEN_WINDOW, app.m_fullscreen);
-				}
+				mouse_delta.m_x = event.mouse.dx;
+				mouse_delta.m_y = event.mouse.dy;
+				mouse_delta.m_z = event.mouse.dz;
+				mouse_position.m_x = event.mouse.x;
+				mouse_position.m_y = event.mouse.y;
+				mouse_position.m_z = event.mouse.z;
 			} break;
 			case ALLEGRO_EVENT_TIMER:
 			{
 				app.m_update = true;
+			} break;
+			case ALLEGRO_EVENT_AUDIO_STREAM_FRAGMENT:
+			{
+				float* buf = static_cast<float*>(al::get_audio_stream_fragment(app.m_audio_stream));
+				if (buf) 
+				{
+					sound::fill_buffer(app.m_voices, buf, SAMPLES_PER_BUFFER);
+					al::set_audio_stream_fragment(app.m_audio_stream, buf);
+				}
 			} break;
 			default:
 				break;
@@ -175,16 +226,55 @@ namespace fireworks
 
 	static auto update(app_t& app, float delta_time) -> void
 	{
+
+		if (app.m_key_state[ALLEGRO_KEY_ESCAPE] & BUTTON_CHANGED)
+		{
+			app.m_running = false;
+			return;
+		}
+
+		if (app.m_key_state[ALLEGRO_KEY_F2] == BUTTON_CHANGED)
+		{
+			ALLEGRO::BITMAP target{ al::get_target_bitmap() };
+			al::save_bitmap("screenshot.png", target);
+			app.m_key_state[ALLEGRO_KEY_F2] = 0;
+		}
+
+		if (app.m_key_state[ALLEGRO_KEY_F11] == BUTTON_CHANGED)
+		{
+			app.m_fullscreen = !app.m_fullscreen;
+			al::set_display_flag(app.m_display, ALLEGRO_FULLSCREEN_WINDOW, app.m_fullscreen);
+			app.m_key_state[ALLEGRO_KEY_F11] = 0;
+		}
+
+		if (app.m_key_state[ALLEGRO_KEY_SPACE] == BUTTON_CHANGED ||
+			app.m_mouse_state[ALLEGRO_MOUSE_BUTTON_LEFT] == BUTTON_CHANGED)
+		{
+			launch(app);
+			app.m_key_state[ALLEGRO_KEY_SPACE] = 0;
+			app.m_mouse_state[ALLEGRO_MOUSE_BUTTON_LEFT] = 0;
+		}
+
+		if (app.m_mouse_delta.m_z > 0.0f)
+		{
+			app.m_particles->m_distance_to_camera = std::clamp(app.m_particles->m_distance_to_camera - CAMERA_INCREMENT, MIN_CAMERA_DISTANCE, MAX_CAMERA_DISTANCE);
+			app.m_mouse_delta.m_z = 0.0f;
+		}
+		else if (app.m_mouse_delta.m_z < 0.0f)
+		{
+			app.m_particles->m_distance_to_camera = std::clamp(app.m_particles->m_distance_to_camera + CAMERA_INCREMENT, MIN_CAMERA_DISTANCE, MAX_CAMERA_DISTANCE);
+			app.m_mouse_delta.m_z = 0.0f;
+		}
+
 		for (size_t i = 0; i < app.m_particles->m_count; ++i)
 		{
 			particle_t& p = app.m_particles->m_particles[i];
 		
 			if (p.m_active)
 			{
-				particle::update(p, delta_time);
+				particle::update(p, app.m_particles->m_distance_to_camera, delta_time);
 			}
 		}
-
 		particle::consolidate_particles(*app.m_particles);
 	}
 
@@ -192,11 +282,7 @@ namespace fireworks
 	{
 		al::clear_to_color(al::map_rgb(0, 0, 0));
 
-		static float angle = 0.0f;
 		static float dz = 2.0f;
-
-		//angle += 0.01f;
-
 
 		for (size_t i = 0; i < app.m_particles->m_count; ++i)
 		{
@@ -204,7 +290,7 @@ namespace fireworks
 			float t = p.m_age / p.m_lifetime;
 			ALLEGRO::COLOR color = color::get_color(p.m_color_id, t, p.can_shimmer, p.shimmer_phase);
 			
-			vec3f_t view = vec3::translate_z(vec3::rotate_xz(p.m_position, angle), CAMERA_DISTANCE);
+			vec3f_t view = vec3::translate_z(vec3::rotate_xz(p.m_position, app.m_particles->m_camera_angle), app.m_particles->m_distance_to_camera);
 			if (view.m_z < NEAR_PLANE)
 			{
 				continue;

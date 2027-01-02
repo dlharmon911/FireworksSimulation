@@ -75,12 +75,14 @@
     <Allegro_AddonTTF>true</Allegro_AddonTTF>
     <Allegro_AddonPrimitives>true</Allegro_AddonPrimitives>
     <Allegro_AddonFont>true</Allegro_AddonFont>
+    <Allegro_AddonAudio>true</Allegro_AddonAudio>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <Allegro_AddonImage>true</Allegro_AddonImage>
     <Allegro_AddonTTF>true</Allegro_AddonTTF>
     <Allegro_AddonPrimitives>true</Allegro_AddonPrimitives>
     <Allegro_AddonFont>true</Allegro_AddonFont>
+    <Allegro_AddonAudio>true</Allegro_AddonAudio>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
@@ -163,6 +165,8 @@
     <ClCompile Include="modules\partitions\f_common.ixx" />
     <ClCompile Include="modules\partitions\f_constants.ixx" />
     <ClCompile Include="modules\partitions\f_particle.ixx" />
+    <ClCompile Include="modules\partitions\f_random.ixx" />
+    <ClCompile Include="modules\partitions\f_sound.ixx" />
     <ClCompile Include="modules\partitions\f_vector.ixx" />
     <ClCompile Include="src\main.cpp" />
   </ItemGroup>

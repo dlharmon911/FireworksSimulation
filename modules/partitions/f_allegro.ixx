@@ -1,6 +1,7 @@
 export module fireworks:allegro;
 
 import :common;
+import :constants;
 
 namespace fireworks::allegro
 {
@@ -23,6 +24,13 @@ namespace fireworks::allegro
 			std::cerr << "Failed to install mouse." << std::endl;
 			return false;
 		}
+
+		if (!al::audio_addon::install())
+		{
+			std::cerr << "Failed to install Allegro audio addon." << std::endl;
+			return false;
+		}
+		al::reserve_samples(1);
 
 		if (!al::font_addon::init())
 		{
@@ -71,6 +79,11 @@ namespace fireworks::allegro
 		if (al::font_addon::is_initialized())
 		{
 			al::font_addon::shutdown();
+		}
+
+		if (al::audio_addon::is_installed())
+		{
+			al::audio_addon::shutdown();
 		}
 
 		if (al::is_mouse_installed())
